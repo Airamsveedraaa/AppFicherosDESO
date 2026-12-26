@@ -17,7 +17,7 @@
         <!-- Header -->
         <Border Grid.Row="0" Background="#2C3E50" Padding="30,25">
             <StackPanel>
-                <TextBlock Text="Visualizador de Sistemas de Archivos" 
+                <TextBlock Text="Simulador de Sistemas de Ficheros" 
                           FontSize="32" 
                           FontWeight="Bold" 
                           Foreground="White"

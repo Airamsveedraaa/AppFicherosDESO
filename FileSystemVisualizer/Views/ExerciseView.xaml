@@ -1,0 +1,765 @@
+<Page x:Class="FileSystemVisualizer.Views.ExerciseView"
+      xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+      xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+      xmlns:core="clr-namespace:FileSystemVisualizer.Models.Core"
+      xmlns:h="clr-namespace:FileSystemVisualizer.Helpers"
+      Title="Ejercicio" Background="#F0F2F5">
+
+    <Page.Resources>
+        <h:CellBrushConverter x:Key="CellBrush"/>
+        <h:EnumLabelConverter x:Key="EnumLabel"/>
+        <h:BoolToVisibilityConverter x:Key="BoolVis"/>
+        <h:BoolToVisibilityConverter x:Key="BoolVisInv" Invert="True"/>
+        <h:EnumEqualsConverter x:Key="EnumEq"/>
+        <h:NumberConverter x:Key="Num"/>
+        <h:NotEmptyToVisibilityConverter x:Key="NotEmptyVis"/>
+
+        <SolidColorBrush x:Key="FatColor" Color="#3498DB"/>
+        <SolidColorBrush x:Key="UnixColor" Color="#E74C3C"/>
+        <SolidColorBrush x:Key="NtfsColor" Color="#27AE60"/>
+
+        <!-- Desplegable de enumerados con etiquetas en castellano -->
+        <DataTemplate x:Key="EnumItem">
+            <TextBlock Text="{Binding Converter={StaticResource EnumLabel}}"/>
+        </DataTemplate>
+
+        <Style TargetType="TextBox">
+            <Setter Property="Padding" Value="4,2"/>
+            <Setter Property="VerticalContentAlignment" Value="Center"/>
+            <Setter Property="Height" Value="26"/>
+        </Style>
+        <Style TargetType="ComboBox">
+            <Setter Property="Height" Value="26"/>
+            <Setter Property="VerticalContentAlignment" Value="Center"/>
+        </Style>
+        <Style TargetType="CheckBox">
+            <Setter Property="Margin" Value="0,3"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+        </Style>
+
+        <!-- Fila "etiqueta: control" -->
+        <Style x:Key="Label" TargetType="TextBlock">
+            <Setter Property="Width" Value="165"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+            <Setter Property="Foreground" Value="#3C4257"/>
+            <Setter Property="TextWrapping" Value="Wrap"/>
+            <Setter Property="DockPanel.Dock" Value="Left"/>
+        </Style>
+        <Style x:Key="Row" TargetType="DockPanel">
+            <Setter Property="Margin" Value="0,3"/>
+            <Setter Property="LastChildFill" Value="True"/>
+        </Style>
+        <Style x:Key="Hint" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="11"/>
+            <Setter Property="Foreground" Value="#8792A2"/>
+            <Setter Property="TextWrapping" Value="Wrap"/>
+            <Setter Property="Margin" Value="0,2,0,4"/>
+        </Style>
+
+        <Style x:Key="Section" TargetType="Expander">
+            <Setter Property="Margin" Value="0,0,0,10"/>
+            <Setter Property="Padding" Value="12,6,12,12"/>
+            <Setter Property="Background" Value="White"/>
+            <Setter Property="BorderBrush" Value="#E1E4E8"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="IsExpanded" Value="True"/>
+            <Setter Property="HeaderTemplate">
+                <Setter.Value>
+                    <DataTemplate>
+                        <TextBlock Text="{Binding}" FontSize="15" FontWeight="SemiBold" Foreground="#1A1F36" Margin="4,4"/>
+                    </DataTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style x:Key="ToolButton" TargetType="Button">
+            <Setter Property="Padding" Value="10,4"/>
+            <Setter Property="Margin" Value="0,0,6,0"/>
+            <Setter Property="Background" Value="White"/>
+            <Setter Property="BorderBrush" Value="#CFD7DF"/>
+            <Setter Property="Cursor" Value="Hand"/>
+        </Style>
+
+        <Style x:Key="SystemTab" TargetType="RadioButton">
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Margin" Value="0,0,6,0"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="RadioButton">
+                        <Border x:Name="b" CornerRadius="6" Padding="16,6" BorderThickness="2"
+                                BorderBrush="{TemplateBinding Background}" Background="White">
+                            <TextBlock x:Name="t" Text="{TemplateBinding Content}" FontWeight="SemiBold"
+                                       Foreground="{TemplateBinding Background}"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsChecked" Value="True">
+                                <Setter TargetName="b" Property="Background" Value="{Binding Background, RelativeSource={RelativeSource TemplatedParent}}"/>
+                                <Setter TargetName="t" Property="Foreground" Value="White"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- Cantidad con unidad -->
+        <DataTemplate DataType="{x:Type core:Quantity}">
+            <DockPanel>
+                <ComboBox DockPanel.Dock="Right" Width="90" Margin="4,0,0,0"
+                          ItemsSource="{Binding DataContext.QUnits, RelativeSource={RelativeSource AncestorType=Page}}"
+                          SelectedItem="{Binding Unit}"/>
+                <TextBox Text="{Binding Value, UpdateSourceTrigger=PropertyChanged, Converter={StaticResource Num}}"/>
+            </DockPanel>
+        </DataTemplate>
+
+        <!-- Celda del disco -->
+        <DataTemplate x:Key="DiskCellTemplate" DataType="{x:Type core:DiskCell}">
+            <StackPanel Margin="0,0,0,10" VerticalAlignment="Top">
+                <Border x:Name="box" BorderBrush="#4A5568" BorderThickness="1" Margin="0,0,-1,0"
+                        MinWidth="74" MaxWidth="190" MinHeight="118"
+                        Background="{Binding Converter={StaticResource CellBrush}}" Padding="3">
+                    <Grid>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto"/>
+                            <RowDefinition Height="*"/>
+                            <RowDefinition Height="Auto"/>
+                        </Grid.RowDefinitions>
+                        <!-- Título arriba cuando hay tabla o lista -->
+                        <TextBlock x:Name="smallTitle" Grid.Row="0" Text="{Binding Title}" FontSize="10" FontWeight="SemiBold"
+                                   Foreground="#2D3748" HorizontalAlignment="Center" Margin="0,0,0,3" Visibility="Collapsed"
+                                   TextTrimming="CharacterEllipsis"/>
+                        <!-- Título grande en el centro -->
+                        <TextBlock x:Name="bigTitle" Grid.Row="1" Text="{Binding Title}" FontSize="13" FontWeight="SemiBold"
+                                   HorizontalAlignment="Center" VerticalAlignment="Center" TextAlignment="Center"
+                                   TextWrapping="Wrap" Margin="2"/>
+                        <!-- Tabla de directorio -->
+                        <ItemsControl x:Name="rows" Grid.Row="1" ItemsSource="{Binding Rows}" Visibility="Collapsed" VerticalAlignment="Top">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <ItemsControl ItemsSource="{Binding}">
+                                        <ItemsControl.ItemsPanel>
+                                            <ItemsPanelTemplate><StackPanel Orientation="Horizontal"/></ItemsPanelTemplate>
+                                        </ItemsControl.ItemsPanel>
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate>
+                                                <Border BorderBrush="#718096" BorderThickness="0.5" MinWidth="32" Background="#FFFFFFFF">
+                                                    <TextBlock Text="{Binding}" FontSize="11" Padding="3,1" HorizontalAlignment="Center"/>
+                                                </Border>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                        <!-- Bloque de apuntadores -->
+                        <ItemsControl x:Name="lines" Grid.Row="1" ItemsSource="{Binding Lines}" Visibility="Collapsed" HorizontalAlignment="Center">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Border BorderBrush="#A0AEC0" BorderThickness="0,0,0,0.5" MinWidth="48">
+                                        <TextBlock Text="{Binding}" FontSize="11" HorizontalAlignment="Center"/>
+                                    </Border>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                        <TextBlock Grid.Row="2" Text="{Binding Note}" FontSize="10" Foreground="#4A5568" HorizontalAlignment="Center"/>
+                    </Grid>
+                </Border>
+                <TextBlock x:Name="footer" Text="{Binding Footer}" FontSize="11" Foreground="#4A5568" HorizontalAlignment="Center" Margin="0,2,0,0"/>
+            </StackPanel>
+            <DataTemplate.Triggers>
+                <DataTrigger Binding="{Binding HasRows}" Value="True">
+                    <Setter TargetName="rows" Property="Visibility" Value="Visible"/>
+                    <Setter TargetName="bigTitle" Property="Visibility" Value="Collapsed"/>
+                    <Setter TargetName="smallTitle" Property="Visibility" Value="Visible"/>
+                </DataTrigger>
+                <DataTrigger Binding="{Binding HasLines}" Value="True">
+                    <Setter TargetName="lines" Property="Visibility" Value="Visible"/>
+                    <Setter TargetName="bigTitle" Property="Visibility" Value="Collapsed"/>
+                    <Setter TargetName="smallTitle" Property="Visibility" Value="Visible"/>
+                </DataTrigger>
+                <DataTrigger Binding="{Binding Kind}" Value="Ellipsis">
+                    <Setter TargetName="box" Property="BorderThickness" Value="0"/>
+                    <Setter TargetName="box" Property="MinWidth" Value="34"/>
+                    <Setter TargetName="bigTitle" Property="FontSize" Value="20"/>
+                </DataTrigger>
+                <DataTrigger Binding="{Binding Kind}" Value="Region">
+                    <Setter TargetName="box" Property="MinWidth" Value="96"/>
+                </DataTrigger>
+            </DataTemplate.Triggers>
+        </DataTemplate>
+
+        <!-- Casilla de la FAT -->
+        <DataTemplate x:Key="FatCellTemplate" DataType="{x:Type core:FatCell}">
+            <StackPanel Margin="0,0,-1,8">
+                <Border x:Name="v" BorderBrush="#4A5568" BorderThickness="1" MinWidth="46" Height="30" Background="White">
+                    <TextBlock Text="{Binding Value}" FontWeight="SemiBold" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="3,0"/>
+                </Border>
+                <Border x:Name="i" BorderBrush="#4A5568" BorderThickness="1,0,1,1" MinWidth="46" Height="24" Background="#CBD5E0">
+                    <TextBlock Text="{Binding Index}" FontSize="11" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="3,0"/>
+                </Border>
+            </StackPanel>
+            <DataTemplate.Triggers>
+                <DataTrigger Binding="{Binding Ellipsis}" Value="True">
+                    <Setter TargetName="v" Property="BorderThickness" Value="0"/>
+                    <Setter TargetName="i" Property="BorderThickness" Value="0"/>
+                    <Setter TargetName="v" Property="Background" Value="Transparent"/>
+                    <Setter TargetName="i" Property="Background" Value="Transparent"/>
+                    <Setter TargetName="v" Property="MinWidth" Value="26"/>
+                    <Setter TargetName="i" Property="MinWidth" Value="26"/>
+                </DataTrigger>
+                <DataTrigger Binding="{Binding Reserved}" Value="True">
+                    <Setter TargetName="v" Property="Background" Value="#E5E8EC"/>
+                </DataTrigger>
+            </DataTemplate.Triggers>
+        </DataTemplate>
+
+        <!-- Columna de la tabla de i-nodos -->
+        <DataTemplate x:Key="InodeTemplate" DataType="{x:Type core:InodeColumn}">
+            <StackPanel Margin="0,0,-1,8" Width="96">
+                <TextBlock Text="{Binding Names}" FontWeight="SemiBold" HorizontalAlignment="Center" TextTrimming="CharacterEllipsis" Margin="0,0,0,2"/>
+                <Border x:Name="box" BorderBrush="#4A5568" BorderThickness="1" Background="White">
+                    <StackPanel>
+                        <TextBlock FontSize="10" Foreground="#4A5568" HorizontalAlignment="Center" Margin="0,2">
+                            <Run Text="{Binding Type, Mode=OneWay}"/> <Run Text="{Binding SizeText, Mode=OneWay}"/>
+                        </TextBlock>
+                        <ItemsControl ItemsSource="{Binding Slots}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Border BorderBrush="#CBD5E0" BorderThickness="0,1,0,0">
+                                        <DockPanel>
+                                            <TextBlock DockPanel.Dock="Left" Text="{Binding Label}" Width="20" FontSize="9" Foreground="#A0AEC0" Padding="2,1"/>
+                                            <TextBlock Text="{Binding Value}" FontSize="11" HorizontalAlignment="Center"/>
+                                        </DockPanel>
+                                    </Border>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </StackPanel>
+                </Border>
+                <TextBlock x:Name="num" Text="{Binding Number}" FontSize="11" Foreground="#4A5568" HorizontalAlignment="Center" Margin="0,2,0,0"/>
+            </StackPanel>
+            <DataTemplate.Triggers>
+                <DataTrigger Binding="{Binding Number}" Value="-1">
+                    <Setter TargetName="box" Property="Visibility" Value="Hidden"/>
+                    <Setter TargetName="num" Property="Visibility" Value="Hidden"/>
+                </DataTrigger>
+                <DataTrigger Binding="{Binding Used}" Value="True">
+                    <Setter TargetName="box" Property="Background" Value="#FFF8E1"/>
+                </DataTrigger>
+            </DataTemplate.Triggers>
+        </DataTemplate>
+    </Page.Resources>
+
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+
+        <!-- Cabecera -->
+        <Border Grid.Row="0" Background="White" BorderBrush="#E1E4E8" BorderThickness="0,0,0,1" Padding="16,10">
+            <DockPanel LastChildFill="False">
+                <Button DockPanel.Dock="Left" Content="← Inicio" Command="{Binding BackCommand}" Style="{StaticResource ToolButton}" Margin="0,0,14,0"/>
+                <StackPanel DockPanel.Dock="Left" Orientation="Horizontal" VerticalAlignment="Center">
+                    <RadioButton Content="FAT" Background="{StaticResource FatColor}" Style="{StaticResource SystemTab}" IsChecked="{Binding IsFat}" GroupName="sys"/>
+                    <RadioButton Content="Unix / EXT" Background="{StaticResource UnixColor}" Style="{StaticResource SystemTab}" IsChecked="{Binding IsUnix}" GroupName="sys"/>
+                    <RadioButton Content="NTFS" Background="{StaticResource NtfsColor}" Style="{StaticResource SystemTab}" IsChecked="{Binding IsNtfs}" GroupName="sys"/>
+                </StackPanel>
+                <TextBox DockPanel.Dock="Left" Text="{Binding Exercise.Title, UpdateSourceTrigger=PropertyChanged}" Width="230" Margin="16,0,0,0"
+                         FontSize="14" FontWeight="SemiBold" ToolTip="Título del ejercicio"/>
+
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                    <TextBlock Text="Ejemplo:" VerticalAlignment="Center" Margin="0,0,6,0" Foreground="#697386"/>
+                    <ComboBox Width="230" ItemsSource="{Binding Examples}" SelectedItem="{Binding SelectedExample}" Margin="0,0,6,0"
+                              ToolTip="Ejercicios resueltos del libro de problemas del Tema 5">
+                        <ComboBox.ItemTemplate>
+                            <DataTemplate>
+                                <TextBlock Text="{Binding Name}" ToolTip="{Binding Description}"/>
+                            </DataTemplate>
+                        </ComboBox.ItemTemplate>
+                    </ComboBox>
+                    <Button Content="Cargar" Command="{Binding LoadExampleCommand}" Style="{StaticResource ToolButton}" Margin="0,0,16,0"/>
+                    <Button Content="Nuevo" Command="{Binding NewCommand}" Style="{StaticResource ToolButton}"/>
+                    <Button Content="Abrir…" Command="{Binding OpenCommand}" Style="{StaticResource ToolButton}"/>
+                    <Button Content="Guardar…" Command="{Binding SaveCommand}" Style="{StaticResource ToolButton}"/>
+                    <Button Content="Exportar imagen…" Click="ExportImage_Click" Style="{StaticResource ToolButton}" Margin="0"/>
+                </StackPanel>
+            </DockPanel>
+        </Border>
+
+        <Grid Grid.Row="1">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="430" MinWidth="320"/>
+                <ColumnDefinition Width="5"/>
+                <ColumnDefinition Width="*"/>
+            </Grid.ColumnDefinitions>
+
+            <!-- ============ Panel izquierdo: datos ============ -->
+            <ScrollViewer Grid.Column="0" VerticalScrollBarVisibility="Auto" Padding="12">
+                <StackPanel>
+
+                    <!-- Árbol -->
+                    <Expander Header="Árbol de directorios" Style="{StaticResource Section}">
+                        <StackPanel>
+                            <WrapPanel Margin="0,0,0,6">
+                                <Button Content="📁 Directorio" Command="{Binding AddDirCommand}" Style="{StaticResource ToolButton}" Margin="0,0,4,4"/>
+                                <Button Content="📄 Fichero" Command="{Binding AddFileCommand}" Style="{StaticResource ToolButton}" Margin="0,0,4,4"/>
+                                <Button Content="🔗 Enlace duro" Command="{Binding AddHardLinkCommand}" Style="{StaticResource ToolButton}" Margin="0,0,4,4"/>
+                                <Button Content="↪ Enlace simb." Command="{Binding AddSoftLinkCommand}" Style="{StaticResource ToolButton}" Margin="0,0,4,4"/>
+                                <Button Content="▲" Command="{Binding MoveUpCommand}" Style="{StaticResource ToolButton}" Margin="0,0,4,4" ToolTip="Subir (cambia el orden del recorrido)"/>
+                                <Button Content="▼" Command="{Binding MoveDownCommand}" Style="{StaticResource ToolButton}" Margin="0,0,4,4" ToolTip="Bajar"/>
+                                <Button Content="🗑" Command="{Binding DeleteNodeCommand}" Style="{StaticResource ToolButton}" Margin="0,0,4,4" ToolTip="Borrar (con todo lo que contenga)"/>
+                            </WrapPanel>
+                            <TextBlock Style="{StaticResource Hint}" Text="Lo nuevo se crea dentro del directorio seleccionado. El orden de los hijos es el orden del recorrido."/>
+                            <TreeView x:Name="Tree" ItemsSource="{Binding TreeRoots}" MinHeight="150" MaxHeight="320"
+                                      SelectedItemChanged="Tree_SelectedItemChanged" BorderBrush="#E1E4E8">
+                                <TreeView.ItemContainerStyle>
+                                    <Style TargetType="TreeViewItem">
+                                        <Setter Property="IsExpanded" Value="True"/>
+                                        <Setter Property="Padding" Value="2"/>
+                                    </Style>
+                                </TreeView.ItemContainerStyle>
+                                <TreeView.ItemTemplate>
+                                    <HierarchicalDataTemplate DataType="{x:Type core:FsNode}" ItemsSource="{Binding Children}">
+                                        <StackPanel Orientation="Horizontal">
+                                            <TextBlock Text="{Binding Icon}" Margin="0,0,5,0"/>
+                                            <TextBlock Text="{Binding Display}"/>
+                                        </StackPanel>
+                                    </HierarchicalDataTemplate>
+                                </TreeView.ItemTemplate>
+                            </TreeView>
+
+                            <!-- Editor del elemento seleccionado -->
+                            <Border Margin="0,8,0,0" Padding="10" Background="#F7F9FC" CornerRadius="6"
+                                    Visibility="{Binding HasSelection, Converter={StaticResource BoolVis}}">
+                                <StackPanel DataContext="{Binding SelectedNode}">
+                                    <DockPanel Style="{StaticResource Row}"
+                                               Visibility="{Binding DataContext.SelectedIsEditable, RelativeSource={RelativeSource AncestorType=Page}, Converter={StaticResource BoolVis}}">
+                                        <TextBlock Text="Nombre" Style="{StaticResource Label}"/>
+                                        <TextBox Text="{Binding Name, UpdateSourceTrigger=PropertyChanged}"/>
+                                    </DockPanel>
+                                    <DockPanel Style="{StaticResource Row}"
+                                               Visibility="{Binding DataContext.SelectedIsEditable, RelativeSource={RelativeSource AncestorType=Page}, Converter={StaticResource BoolVis}}">
+                                        <TextBlock Text="Tipo" Style="{StaticResource Label}"/>
+                                        <ComboBox ItemsSource="{Binding DataContext.NodeKinds, RelativeSource={RelativeSource AncestorType=Page}}"
+                                                  SelectedItem="{Binding Kind}" ItemTemplate="{StaticResource EnumItem}"/>
+                                    </DockPanel>
+                                    <DockPanel Style="{StaticResource Row}" Visibility="{Binding HasSize, Converter={StaticResource BoolVis}}">
+                                        <TextBlock Text="Tamaño" Style="{StaticResource Label}"/>
+                                        <ComboBox DockPanel.Dock="Right" Width="130" Margin="4,0,0,0"
+                                                  ItemsSource="{Binding DataContext.SizeUnits, RelativeSource={RelativeSource AncestorType=Page}}"
+                                                  SelectedItem="{Binding SizeUnit}" ItemTemplate="{StaticResource EnumItem}"/>
+                                        <TextBox Text="{Binding Size, UpdateSourceTrigger=PropertyChanged, Converter={StaticResource Num}}"/>
+                                    </DockPanel>
+                                    <TextBlock Style="{StaticResource Hint}" Visibility="{Binding IsDirectory, Converter={StaticResource BoolVis}}"
+                                               Text="Directorio: con tamaño 0 ocupa 1 bloque."/>
+                                    <DockPanel Style="{StaticResource Row}" Visibility="{Binding IsLink, Converter={StaticResource BoolVis}}">
+                                        <TextBlock Text="Apunta a" Style="{StaticResource Label}"/>
+                                        <TextBox Text="{Binding LinkTarget, UpdateSourceTrigger=PropertyChanged}" ToolTip="Ruta absoluta (/B/E) o nombre del fichero"/>
+                                    </DockPanel>
+                                    <DockPanel Style="{StaticResource Row}">
+                                        <TextBlock Text="Bloques fijados" Style="{StaticResource Label}"/>
+                                        <TextBox Text="{Binding Blocks, UpdateSourceTrigger=PropertyChanged}"
+                                                 ToolTip="Vacío = automático.  60 = empieza en el 60 (contiguo).  3-5, 12, 6 = lista en orden"/>
+                                    </DockPanel>
+                                    <TextBlock Style="{StaticResource Hint}" Text="Vacío = automático · «60» = 1er bloque y contiguos · «3-5, 12, 6» = lista exacta en orden."/>
+                                </StackPanel>
+                            </Border>
+                        </StackPanel>
+                    </Expander>
+
+                    <!-- Disco -->
+                    <Expander Header="Disco" Style="{StaticResource Section}">
+                        <StackPanel>
+                            <TextBlock Style="{StaticResource Hint}" Text="Pon a 0 lo que no dé el enunciado: se deduce de lo demás."/>
+                            <DockPanel Style="{StaticResource Row}">
+                                <TextBlock Text="Capacidad" Style="{StaticResource Label}"/>
+                                <ContentControl Content="{Binding Exercise.Disk.Capacity}"/>
+                            </DockPanel>
+                            <DockPanel Style="{StaticResource Row}">
+                                <TextBlock Text="Caras × cilindros × sectores/pista" Style="{StaticResource Label}"/>
+                                <UniformGrid Columns="3">
+                                    <TextBox Text="{Binding Exercise.Disk.Heads, UpdateSourceTrigger=PropertyChanged, Converter={StaticResource Num}}" Margin="0,0,3,0" ToolTip="Caras / superficies"/>
+                                    <TextBox Text="{Binding Exercise.Disk.Cylinders, UpdateSourceTrigger=PropertyChanged, Converter={StaticResource Num}}" Margin="0,0,3,0" ToolTip="Cilindros / pistas"/>
+                                    <TextBox Text="{Binding Exercise.Disk.SectorsPerTrack, UpdateSourceTrigger=PropertyChanged, Converter={StaticResource Num}}" ToolTip="Sectores por pista"/>
+                                </UniformGrid>
+                            </DockPanel>
+                            <DockPanel Style="{StaticResource Row}">
+                                <TextBlock Text="Nº total de sectores" Style="{StaticResource Label}"/>
+                                <TextBox Text="{Binding Exercise.Disk.TotalSectors, UpdateSourceTrigger=PropertyChanged, Converter={StaticResource Num}}" ToolTip="Solo si el enunciado lo da directamente"/>
+                            </DockPanel>
+                            <DockPanel Style="{StaticResource Row}">
+                                <TextBlock Text="Tamaño de sector" Style="{StaticResource Label}"/>
+                                <ContentControl Content="{Binding Exercise.Disk.SectorSize}"/>
+                            </DockPanel>
+                            <DockPanel Style="{StaticResource Row}">
+                                <TextBlock Text="El bloque se saca de" Style="{StaticResource Label}"/>
+                                <ComboBox ItemsSource="{Binding BlockModes}" SelectedItem="{Binding Exercise.Disk.BlockMode}" ItemTemplate="{StaticResource EnumItem}"/>
+                            </DockPanel>
+                            <DockPanel Style="{StaticResource Row}"
+                                       Visibility="{Binding Exercise.Disk.BlockMode, Converter={StaticResource EnumEq}, ConverterParameter=Directo}">
+                                <TextBlock Text="Tamaño de bloque" Style="{StaticResource Label}"/>
+                                <ContentControl Content="{Binding Exercise.Disk.BlockSize}"/>
+                            </DockPanel>
+                            <DockPanel Style="{StaticResource Row}"
+                                       Visibility="{Binding Exercise.Disk.BlockMode, Converter={StaticResource EnumEq}, ConverterParameter=MultiploSector}">
+                                <TextBlock Text="Sectores por bloque" Style="{StaticResource Label}"/>
+                                <TextBox Text="{Binding Exercise.Disk.SectorsPerBlock, UpdateSourceTrigger=PropertyChanged, Converter={StaticResource Num}}" ToolTip="«El bloque es el doble que el sector» → 2"/>
+                            </DockPanel>
+                            <DockPanel Style="{StaticResource Row}"
+                                       Visibility="{Binding Exercise.Disk.BlockMode, Converter={StaticResource EnumEq}, ConverterParameter=DesdeNumeroBloques}">
+                                <TextBlock Text="Nº de bloques" Style="{StaticResource Label}"/>
+                                <TextBox Text="{Binding Exercise.Disk.TotalBlocks, UpdateSourceTrigger=PropertyChanged, Converter={StaticResource Num}}" ToolTip="«El último bloque es el 1023» → 1024"/>
+                            </DockPanel>
+                            <DockPanel Style="{StaticResource Row}">
+                                <TextBlock Text="Registro lógico" Style="{StaticResource Label}"/>
+                                <ContentControl Content="{Binding Exercise.Disk.RecordSize}"/>
+                            </DockPanel>
+                            <DockPanel Style="{StaticResource Row}">
+                                <TextBlock Text="Recorrido del árbol" Style="{StaticResource Label}"/>
+                                <ComboBox ItemsSource="{Binding Traversals}" SelectedItem="{Binding Exercise.Traversal}" ItemTemplate="{StaticResource EnumItem}"/>
+                            </DockPanel>
+                        </StackPanel>
+                    </Expander>
+
+                    <!-- FAT -->
+                    <Expander Header="Parámetros FAT" Style="{StaticResource Section}" Visibility="{Binding IsFat, Converter={StaticResource BoolVis}}">
+                        <StackPanel>
+                            <DockPanel Style="{StaticResource Row}">
+                                <TextBlock Text="Tipo de FAT" Style="{StaticResource Label}"/>
+                                <ComboBox ItemsSource="{Binding FatTypes}" SelectedItem="{Binding Exercise.Fat.FatType}"/>
+                            </DockPanel>
+                            <DockPanel Style="{StaticResource Row}">
+                                <TextBlock Text="BOOT" Style="{StaticResource Label}"/>
+                                <ContentControl Content="{Binding Exercise.Fat.BootSize}"/>
+                            </DockPanel>
+                            <DockPanel Style="{StaticResource Row}">
+                                <TextBlock Text="Copias de la FAT" Style="{StaticResource Label}"/>
+                                <TextBox Text="{Binding Exercise.Fat.Copies, UpdateSourceTrigger=PropertyChanged, Converter={StaticResource Num}}"/>
+                            </DockPanel>
+                            <CheckBox Content="Los directorios incluyen . y .." IsChecked="{Binding Exercise.Fat.DotEntries}"/>
+                            <CheckBox Content="La FAT está cargada en memoria (accesos)" IsChecked="{Binding Exercise.Fat.FatInMemory}"/>
+                        </StackPanel>
+                    </Expander>
+
+                    <!-- Unix -->
+                    <Expander Header="Parámetros Unix" Style="{StaticResource Section}" Visibility="{Binding IsUnix, Converter={StaticResource BoolVis}}">
+                        <StackPanel>
+                            <DockPanel Style="{StaticResource Row}">
+                                <TextBlock Text="BOOT" Style="{StaticResource Label}"/>
+                                <ContentControl Content="{Binding Exercise.Unix.BootSize}"/>
+                            </DockPanel>
+                            <DockPanel Style="{StaticResource Row}">
+                                <TextBlock Text="Superbloque" Style="{StaticResource Label}"/>
+                                <ContentControl Content="{Binding Exercise.Unix.SuperblockSize}"/>
+                            </DockPanel>
+                            <CheckBox Content="El superbloque contiene el mapa de bits de i-nodos" IsChecked="{Binding Exercise.Unix.SuperblockHasInodeBitmap}"/>
+                            <CheckBox Content="El superbloque contiene el mapa de bits de bloques" IsChecked="{Binding Exercise.Unix.SuperblockHasBlockBitmap}"/>
+                            <CheckBox Content="No hay mapas de bits" IsChecked="{Binding Exercise.Unix.NoBitmaps}"/>
+                            <Separator Margin="0,6"/>
+                            <DockPanel Style="{StaticResource Row}">
+                                <TextBlock Text="Nº de i-nodos" Style="{StaticResource Label}"/>
+                                <TextBox Text="{Binding Exercise.Unix.NumInodes, UpdateSourceTrigger=PropertyChanged, Converter={StaticResource Num}}" ToolTip="0 = se deduce del tamaño de la tabla"/>
+                            </DockPanel>
+                            <DockPanel Style="{StaticResource Row}">
+                                <TextBlock Text="Tamaño tabla de i-nodos" Style="{StaticResource Label}"/>
+                                <ContentControl Content="{Binding Exercise.Unix.InodeTableSize}"/>
+                            </DockPanel>
+                            <DockPanel Style="{StaticResource Row}">
+                                <TextBlock Text="Tamaño de un i-nodo" Style="{StaticResource Label}"/>
+                                <ContentControl Content="{Binding Exercise.Unix.InodeSize}" ToolTip="0 = info + apuntadores. «Medio bloque» → 0,5 Bloques"/>
+                            </DockPanel>
+                            <DockPanel Style="{StaticResource Row}">
+                                <TextBlock Text="Bytes de info del i-nodo" Style="{StaticResource Label}"/>
+                                <TextBox Text="{Binding Exercise.Unix.InodeInfoBytes, UpdateSourceTrigger=PropertyChanged, Converter={StaticResource Num}}"/>
+                            </DockPanel>
+                            <DockPanel Style="{StaticResource Row}">
+                                <TextBlock Text="Apuntadores directos" Style="{StaticResource Label}"/>
+                                <TextBox Text="{Binding Exercise.Unix.DirectPointers, UpdateSourceTrigger=PropertyChanged, Converter={StaticResource Num}}"/>
+                            </DockPanel>
+                            <WrapPanel Margin="0,2">
+                                <CheckBox Content="Indirecto simple" IsChecked="{Binding Exercise.Unix.HasSimple}" Margin="0,3,12,3"/>
+                                <CheckBox Content="Doble" IsChecked="{Binding Exercise.Unix.HasDouble}" Margin="0,3,12,3"/>
+                                <CheckBox Content="Triple" IsChecked="{Binding Exercise.Unix.HasTriple}"/>
+                            </WrapPanel>
+                            <DockPanel Style="{StaticResource Row}">
+                                <TextBlock Text="Bits por apuntador" Style="{StaticResource Label}"/>
+                                <TextBox Text="{Binding Exercise.Unix.PointerBits, UpdateSourceTrigger=PropertyChanged, Converter={StaticResource Num}}"/>
+                            </DockPanel>
+                            <DockPanel Style="{StaticResource Row}">
+                                <TextBlock Text="Bloques de apuntadores y rutas" Style="{StaticResource Label}"/>
+                                <ComboBox ItemsSource="{Binding AuxPlacements}" SelectedItem="{Binding Exercise.Unix.AuxPlacement}" ItemTemplate="{StaticResource EnumItem}"/>
+                            </DockPanel>
+                            <DockPanel Style="{StaticResource Row}">
+                                <TextBlock Text="Nº del primer i-nodo" Style="{StaticResource Label}"/>
+                                <TextBox Text="{Binding Exercise.Unix.FirstInode, UpdateSourceTrigger=PropertyChanged, Converter={StaticResource Num}}"/>
+                            </DockPanel>
+                            <DockPanel Style="{StaticResource Row}">
+                                <TextBlock Text="Primer bloque de datos" Style="{StaticResource Label}"/>
+                                <TextBox Text="{Binding Exercise.Unix.FirstDataBlock, UpdateSourceTrigger=PropertyChanged, Converter={StaticResource Num}}" ToolTip="0 = justo después de la tabla de i-nodos"/>
+                            </DockPanel>
+                            <CheckBox Content="Los directorios incluyen . y .." IsChecked="{Binding Exercise.Unix.DotEntries}"/>
+                        </StackPanel>
+                    </Expander>
+
+                    <!-- NTFS -->
+                    <Expander Header="Parámetros NTFS" Style="{StaticResource Section}" Visibility="{Binding IsNtfs, Converter={StaticResource BoolVis}}">
+                        <StackPanel>
+                            <DockPanel Style="{StaticResource Row}">
+                                <TextBlock Text="BOOT" Style="{StaticResource Label}"/>
+                                <ContentControl Content="{Binding Exercise.Ntfs.BootSize}"/>
+                            </DockPanel>
+                            <DockPanel Style="{StaticResource Row}">
+                                <TextBlock Text="Tamaño de la MFT" Style="{StaticResource Label}"/>
+                                <ContentControl Content="{Binding Exercise.Ntfs.MftSize}" ToolTip="0 = se usa el porcentaje"/>
+                            </DockPanel>
+                            <DockPanel Style="{StaticResource Row}">
+                                <TextBlock Text="% del disco para la MFT" Style="{StaticResource Label}"/>
+                                <TextBox Text="{Binding Exercise.Ntfs.MftPercent, UpdateSourceTrigger=PropertyChanged, Converter={StaticResource Num}}"/>
+                            </DockPanel>
+                            <DockPanel Style="{StaticResource Row}">
+                                <TextBlock Text="Tamaño de una entrada" Style="{StaticResource Label}"/>
+                                <ContentControl Content="{Binding Exercise.Ntfs.EntrySize}" ToolTip="0 = suma de los campos"/>
+                            </DockPanel>
+                            <TextBlock Style="{StaticResource Hint}" Text="Campos de la entrada, en bytes (6128 bits → 766):"/>
+                            <DockPanel Style="{StaticResource Row}">
+                                <TextBlock Text="Cabecera" Style="{StaticResource Label}"/>
+                                <TextBox Text="{Binding Exercise.Ntfs.HeaderBytes, UpdateSourceTrigger=PropertyChanged, Converter={StaticResource Num}}"/>
+                            </DockPanel>
+                            <DockPanel Style="{StaticResource Row}">
+                                <TextBlock Text="Información estándar" Style="{StaticResource Label}"/>
+                                <TextBox Text="{Binding Exercise.Ntfs.StdInfoBytes, UpdateSourceTrigger=PropertyChanged, Converter={StaticResource Num}}"/>
+                            </DockPanel>
+                            <DockPanel Style="{StaticResource Row}">
+                                <TextBlock Text="Nombre del fichero" Style="{StaticResource Label}"/>
+                                <TextBox Text="{Binding Exercise.Ntfs.FileNameBytes, UpdateSourceTrigger=PropertyChanged, Converter={StaticResource Num}}"/>
+                            </DockPanel>
+                            <DockPanel Style="{StaticResource Row}">
+                                <TextBlock Text="Descriptor de seguridad" Style="{StaticResource Label}"/>
+                                <TextBox Text="{Binding Exercise.Ntfs.SecurityBytes, UpdateSourceTrigger=PropertyChanged, Converter={StaticResource Num}}"/>
+                            </DockPanel>
+                            <DockPanel Style="{StaticResource Row}">
+                                <TextBlock Text="Datos (residentes)" Style="{StaticResource Label}"/>
+                                <TextBox Text="{Binding Exercise.Ntfs.DataBytes, UpdateSourceTrigger=PropertyChanged, Converter={StaticResource Num}}" ToolTip="«Se pueden guardar en la MFT ficheros de hasta 16 KB» → 16384. 0 = lo que sobre de la entrada"/>
+                            </DockPanel>
+                            <Separator Margin="0,6"/>
+                            <DockPanel Style="{StaticResource Row}">
+                                <TextBlock Text="Tamaño máx. de extensión" Style="{StaticResource Label}"/>
+                                <ContentControl Content="{Binding Exercise.Ntfs.MaxExtensionSize}"/>
+                            </DockPanel>
+                            <DockPanel Style="{StaticResource Row}">
+                                <TextBlock Text="Bits por extensión" Style="{StaticResource Label}"/>
+                                <TextBox Text="{Binding Exercise.Ntfs.ExtensionBits, UpdateSourceTrigger=PropertyChanged, Converter={StaticResource Num}}" ToolTip="0 = se calculan (bits del 1er bloque + bits del nº de bloques)"/>
+                            </DockPanel>
+                            <DockPanel Style="{StaticResource Row}">
+                                <TextBlock Text="Entradas reservadas" Style="{StaticResource Label}"/>
+                                <TextBox Text="{Binding Exercise.Ntfs.ReservedEntries, UpdateSourceTrigger=PropertyChanged, Converter={StaticResource Num}}"/>
+                            </DockPanel>
+                            <DockPanel Style="{StaticResource Row}">
+                                <TextBlock Text="Entrada del directorio /" Style="{StaticResource Label}"/>
+                                <TextBox Text="{Binding Exercise.Ntfs.RootEntry, UpdateSourceTrigger=PropertyChanged, Converter={StaticResource Num}}"/>
+                            </DockPanel>
+                        </StackPanel>
+                    </Expander>
+                </StackPanel>
+            </ScrollViewer>
+
+            <GridSplitter Grid.Column="1" HorizontalAlignment="Stretch" Background="#E1E4E8"/>
+
+            <!-- ============ Panel derecho: resultado ============ -->
+            <Grid Grid.Column="2" Margin="12">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="*"/>
+                </Grid.RowDefinitions>
+                <TextBlock Grid.Row="0" Text="{Binding Summary}" Foreground="#697386" Margin="2,0,0,6"/>
+                <Border Grid.Row="1" Background="#FFF4E5" BorderBrush="#F0B429" BorderThickness="1" CornerRadius="6" Padding="10,6" Margin="0,0,0,8"
+                        Visibility="{Binding HasProblems, Converter={StaticResource BoolVis}}">
+                    <TextBlock Text="{Binding Problems}" TextWrapping="Wrap" Foreground="#8D2B0B"/>
+                </Border>
+
+                <TabControl Grid.Row="2" Background="White" Padding="0">
+                    <TabItem Header="  Dibujo  ">
+                        <ScrollViewer HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+                            <StackPanel x:Name="DrawingPanel" Margin="16" Background="White">
+                                <TextBlock FontSize="18" FontWeight="Bold" Foreground="#1A1F36" Margin="0,0,0,4">
+                                    <Run Text="{Binding Exercise.Title, Mode=OneWay}"/> <Run Text="—" Foreground="#A0AEC0"/> <Run Text="{Binding SystemTitle, Mode=OneWay}"/>
+                                </TextBlock>
+                                <TextBlock Text="{Binding Summary}" Foreground="#697386" Margin="0,0,0,14"/>
+
+                                <TextBlock Text="Estructura del disco" FontSize="15" FontWeight="SemiBold" Margin="0,0,0,8"/>
+                                <ItemsControl ItemsSource="{Binding Cells}" ItemTemplate="{StaticResource DiskCellTemplate}">
+                                    <ItemsControl.ItemsPanel>
+                                        <ItemsPanelTemplate><WrapPanel Orientation="Horizontal"/></ItemsPanelTemplate>
+                                    </ItemsControl.ItemsPanel>
+                                </ItemsControl>
+
+                                <!-- FAT -->
+                                <StackPanel Visibility="{Binding FatCells, Converter={StaticResource NotEmptyVis}}" Margin="0,14,0,0">
+                                    <TextBlock Text="Tabla FAT" FontSize="15" FontWeight="SemiBold" Margin="0,0,0,8"/>
+                                    <ItemsControl ItemsSource="{Binding FatCells}" ItemTemplate="{StaticResource FatCellTemplate}">
+                                        <ItemsControl.ItemsPanel>
+                                            <ItemsPanelTemplate><WrapPanel Orientation="Horizontal"/></ItemsPanelTemplate>
+                                        </ItemsControl.ItemsPanel>
+                                    </ItemsControl>
+                                </StackPanel>
+
+                                <!-- Unix -->
+                                <StackPanel Visibility="{Binding Inodes, Converter={StaticResource NotEmptyVis}}" Margin="0,14,0,0">
+                                    <TextBlock Text="Tabla de i-nodos" FontSize="15" FontWeight="SemiBold" Margin="0,0,0,8"/>
+                                    <ItemsControl ItemsSource="{Binding Inodes}" ItemTemplate="{StaticResource InodeTemplate}">
+                                        <ItemsControl.ItemsPanel>
+                                            <ItemsPanelTemplate><WrapPanel Orientation="Horizontal"/></ItemsPanelTemplate>
+                                        </ItemsControl.ItemsPanel>
+                                    </ItemsControl>
+                                </StackPanel>
+
+                                <!-- NTFS -->
+                                <StackPanel Visibility="{Binding Mft, Converter={StaticResource NotEmptyVis}}" Margin="0,14,0,0">
+                                    <TextBlock Text="MFT" FontSize="15" FontWeight="SemiBold" Margin="0,0,0,8"/>
+                                    <Grid Background="#CBD5E0">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="56"/>
+                                            <ColumnDefinition Width="60"/>
+                                            <ColumnDefinition Width="60"/>
+                                            <ColumnDefinition Width="110"/>
+                                            <ColumnDefinition Width="56"/>
+                                            <ColumnDefinition Width="*" MinWidth="260"/>
+                                        </Grid.ColumnDefinitions>
+                                        <TextBlock Grid.Column="0" Text="Entrada" Padding="4" FontWeight="SemiBold"/>
+                                        <TextBlock Grid.Column="1" Text="Cabec." Padding="4" FontWeight="SemiBold"/>
+                                        <TextBlock Grid.Column="2" Text="Inf. Est." Padding="4" FontWeight="SemiBold"/>
+                                        <TextBlock Grid.Column="3" Text="Nom. F." Padding="4" FontWeight="SemiBold"/>
+                                        <TextBlock Grid.Column="4" Text="D.S." Padding="4" FontWeight="SemiBold"/>
+                                        <TextBlock Grid.Column="5" Text="Datos" Padding="4" FontWeight="SemiBold"/>
+                                    </Grid>
+                                    <ItemsControl ItemsSource="{Binding Mft}">
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate DataType="{x:Type core:MftRow}">
+                                                <Border x:Name="row" BorderBrush="#A0AEC0" BorderThickness="1,0,1,1" Background="White">
+                                                    <Grid MinHeight="26">
+                                                        <Grid.ColumnDefinitions>
+                                                            <ColumnDefinition Width="56"/>
+                                                            <ColumnDefinition Width="60"/>
+                                                            <ColumnDefinition Width="60"/>
+                                                            <ColumnDefinition Width="110"/>
+                                                            <ColumnDefinition Width="56"/>
+                                                            <ColumnDefinition Width="*" MinWidth="260"/>
+                                                        </Grid.ColumnDefinitions>
+                                                        <TextBlock Grid.Column="0" Text="{Binding Entry}" Padding="4" Foreground="#4A5568" VerticalAlignment="Center"/>
+                                                        <TextBlock Grid.Column="1" Text="{Binding Header}" Padding="4" VerticalAlignment="Center"/>
+                                                        <TextBlock Grid.Column="2" Text="{Binding StdInfo}" Padding="4" VerticalAlignment="Center"/>
+                                                        <TextBlock Grid.Column="3" Text="{Binding FileName}" Padding="4" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                                        <TextBlock Grid.Column="4" Text="{Binding Security}" Padding="4" VerticalAlignment="Center"/>
+                                                        <ItemsControl Grid.Column="5" ItemsSource="{Binding Data}" VerticalAlignment="Center">
+                                                            <ItemsControl.ItemsPanel>
+                                                                <ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate>
+                                                            </ItemsControl.ItemsPanel>
+                                                            <ItemsControl.ItemTemplate>
+                                                                <DataTemplate>
+                                                                    <Border BorderBrush="#CBD5E0" BorderThickness="1,0,0,0" MinWidth="58">
+                                                                        <TextBlock Text="{Binding}" Padding="4,3" HorizontalAlignment="Center"/>
+                                                                    </Border>
+                                                                </DataTemplate>
+                                                            </ItemsControl.ItemTemplate>
+                                                        </ItemsControl>
+                                                    </Grid>
+                                                </Border>
+                                                <DataTemplate.Triggers>
+                                                    <DataTrigger Binding="{Binding System}" Value="True">
+                                                        <Setter TargetName="row" Property="Background" Value="#EDF2F7"/>
+                                                    </DataTrigger>
+                                                </DataTemplate.Triggers>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                </StackPanel>
+
+                                <!-- Leyenda -->
+                                <WrapPanel Margin="0,18,0,0">
+                                    <Border Background="#E5E8EC" BorderBrush="#4A5568" BorderThickness="1" Width="14" Height="14" Margin="0,0,4,0"/>
+                                    <TextBlock Text="Sistema" Margin="0,0,14,0"/>
+                                    <Border Background="#DCEBFA" BorderBrush="#4A5568" BorderThickness="1" Width="14" Height="14" Margin="0,0,4,0"/>
+                                    <TextBlock Text="Directorio" Margin="0,0,14,0"/>
+                                    <Border Background="#FFF3C4" BorderBrush="#4A5568" BorderThickness="1" Width="14" Height="14" Margin="0,0,4,0"/>
+                                    <TextBlock Text="Datos (un color por fichero)" Margin="0,0,14,0"/>
+                                    <Border Background="#EEE4F8" BorderBrush="#4A5568" BorderThickness="1" Width="14" Height="14" Margin="0,0,4,0"/>
+                                    <TextBlock Text="Ruta de enlace simbólico" Margin="0,0,14,0"/>
+                                    <Border Background="#FFE9D2" BorderBrush="#4A5568" BorderThickness="1" Width="14" Height="14" Margin="0,0,4,0"/>
+                                    <TextBlock Text="Apuntadores" Margin="0,0,14,0"/>
+                                    <Border Background="White" BorderBrush="#4A5568" BorderThickness="1" Width="14" Height="14" Margin="0,0,4,0"/>
+                                    <TextBlock Text="Libre"/>
+                                </WrapPanel>
+                            </StackPanel>
+                        </ScrollViewer>
+                    </TabItem>
+
+                    <TabItem Header="  Cálculos paso a paso  ">
+                        <ScrollViewer VerticalScrollBarVisibility="Auto">
+                            <ItemsControl ItemsSource="{Binding Calcs}" Margin="16">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate DataType="{x:Type core:CalcSection}">
+                                        <StackPanel Margin="0,0,0,16">
+                                            <TextBlock Text="{Binding Title}" FontSize="15" FontWeight="SemiBold" Foreground="#1A1F36" Margin="0,0,0,4"/>
+                                            <ItemsControl ItemsSource="{Binding Lines}">
+                                                <ItemsControl.ItemTemplate>
+                                                    <DataTemplate>
+                                                        <DockPanel Margin="0,2">
+                                                            <TextBlock DockPanel.Dock="Left" Text="•" Margin="4,0,8,0" Foreground="#8792A2"/>
+                                                            <TextBox Text="{Binding Mode=OneWay}" IsReadOnly="True" BorderThickness="0" Background="Transparent"
+                                                                     TextWrapping="Wrap" Height="Auto" Padding="0" FontFamily="Segoe UI" FontSize="13"/>
+                                                        </DockPanel>
+                                                    </DataTemplate>
+                                                </ItemsControl.ItemTemplate>
+                                            </ItemsControl>
+                                        </StackPanel>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </ScrollViewer>
+                    </TabItem>
+
+                    <TabItem Header="  Accesos a disco  ">
+                        <DockPanel Margin="16">
+                            <WrapPanel DockPanel.Dock="Top" Margin="0,0,0,12">
+                                <TextBlock Text="Fichero" VerticalAlignment="Center" Margin="0,0,6,0"/>
+                                <ComboBox Width="200" IsEditable="True" ItemsSource="{Binding AccessPaths}" Text="{Binding AccessPath, UpdateSourceTrigger=PropertyChanged}" Margin="0,0,12,0"/>
+                                <ComboBox Width="160" ItemsSource="{Binding AccessModes}" SelectedItem="{Binding AccessMode}" ItemTemplate="{StaticResource EnumItem}" Margin="0,0,6,0"/>
+                                <TextBox Width="90" Text="{Binding AccessNumber, UpdateSourceTrigger=PropertyChanged, Converter={StaticResource Num}}" Margin="0,0,12,0"
+                                         Visibility="{Binding AccessNeedsNumber, Converter={StaticResource BoolVis}}"/>
+                                <Button Content="Calcular accesos" Command="{Binding RunAccessCommand}" Background="#3498DB" Foreground="White" Padding="14,4" BorderThickness="0" Cursor="Hand"/>
+                            </WrapPanel>
+                            <TextBlock DockPanel.Dock="Bottom" Text="{Binding AccessSummary}" FontWeight="SemiBold" FontSize="14" Margin="0,10,0,0"/>
+                            <ScrollViewer VerticalScrollBarVisibility="Auto">
+                                <ItemsControl ItemsSource="{Binding AccessSteps}">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate DataType="{x:Type core:AccessStep}">
+                                            <DockPanel Margin="0,3">
+                                                <TextBlock x:Name="num" DockPanel.Dock="Left" Width="34" Text="{Binding Number, StringFormat={}{0}.}" FontWeight="SemiBold" Foreground="#3498DB"/>
+                                                <TextBlock x:Name="txt" Text="{Binding Text}" TextWrapping="Wrap" FontSize="13"/>
+                                            </DockPanel>
+                                            <DataTemplate.Triggers>
+                                                <DataTrigger Binding="{Binding IsDiskAccess}" Value="False">
+                                                    <Setter TargetName="num" Property="Text" Value="ℹ"/>
+                                                    <Setter TargetName="num" Property="Foreground" Value="#8792A2"/>
+                                                    <Setter TargetName="txt" Property="Foreground" Value="#697386"/>
+                                                    <Setter TargetName="txt" Property="FontStyle" Value="Italic"/>
+                                                </DataTrigger>
+                                            </DataTemplate.Triggers>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </ScrollViewer>
+                        </DockPanel>
+                    </TabItem>
+                </TabControl>
+            </Grid>
+        </Grid>
+
+        <Border Grid.Row="2" Background="White" BorderBrush="#E1E4E8" BorderThickness="0,1,0,0" Padding="16,4">
+            <TextBlock Text="{Binding Status}" Foreground="#697386" FontSize="12"/>
+        </Border>
+    </Grid>
+</Page>

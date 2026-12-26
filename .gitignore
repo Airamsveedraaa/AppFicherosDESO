@@ -73,3 +73,7 @@ artifacts/
 
 # ReferenceRepo (external reference)
 ReferenceRepo/
+
+# Release empaquetada (se sube a GitHub Releases, no al repo)
+Release_Build/
+*.zip

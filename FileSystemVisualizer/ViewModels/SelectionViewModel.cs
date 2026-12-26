@@ -2,6 +2,7 @@ using System.ComponentModel;
 using System.Runtime.CompilerServices;
 using System.Windows.Input;
 using FileSystemVisualizer.Helpers;
+using FileSystemVisualizer.Models.Core;
 using FileSystemVisualizer.Services;
 using FileSystemVisualizer.Views;
 
@@ -26,17 +27,17 @@ namespace FileSystemVisualizer.ViewModels
 
         private void NavigateToFat()
         {
-            _navigationService.NavigateTo(new FatInputFlexibleView(_navigationService));
+            _navigationService.NavigateTo(new ExerciseView(_navigationService, FsKind.FAT));
         }
 
         private void NavigateToUnix()
         {
-            _navigationService.NavigateTo(new UnixInputFlexibleView(_navigationService));
+            _navigationService.NavigateTo(new ExerciseView(_navigationService, FsKind.Unix));
         }
 
         private void NavigateToNtfs()
         {
-            _navigationService.NavigateTo(new NtfsInputFlexibleView(_navigationService));
+            _navigationService.NavigateTo(new ExerciseView(_navigationService, FsKind.NTFS));
         }
 
         public event PropertyChangedEventHandler? PropertyChanged;

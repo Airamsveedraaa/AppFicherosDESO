@@ -6,6 +6,31 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <UseWPF>true</UseWPF>
+
+    <!-- Identidad del ejecutable -->
+    <AssemblyName>SimuladorFicheros</AssemblyName>
+    <RootNamespace>FileSystemVisualizer</RootNamespace>
+    <ApplicationIcon>Resources\app.ico</ApplicationIcon>
+    <Product>Simulador de Sistemas de Ficheros</Product>
+    <AssemblyTitle>Simulador de Sistemas de Ficheros (FAT, Unix, NTFS)</AssemblyTitle>
+    <Description>Resuelve y dibuja ejercicios de sistemas de ficheros FAT, Unix y NTFS (DESO, Tema 5).</Description>
+    <Authors>Airam</Authors>
+    <Version>1.0.0</Version>
   </PropertyGroup>
+
+  <!-- Publicación: un único .exe autocontenido (no hace falta instalar .NET) -->
+  <PropertyGroup Condition="'$(Configuration)' == 'Release'">
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <SelfContained>true</SelfContained>
+    <PublishSingleFile>true</PublishSingleFile>
+    <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
+    <EnableCompressionInSingleFile>true</EnableCompressionInSingleFile>
+    <DebugType>none</DebugType>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Resource Include="Resources\app.ico" />
+    <None Remove="Resources\app.png" />
+  </ItemGroup>
 
 </Project>
